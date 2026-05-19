@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FEU Tech — Schedule Recommender</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a5276;
+      color: white;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p  { font-size: 0.8rem; opacity: 0.75; margin-top: 2px; }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 28px 16px 60px; }
+
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1rem; font-weight: 700; color: #1a5276; margin-bottom: 18px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: #555; margin-bottom: 5px; }
+
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    input:focus { border-color: #1a5276; }
+
+    .field { margin-bottom: 18px; }
+
+    .course-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .course-row input { flex: 1; }
+
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-add  { background: #eaf2fb; color: #1a5276; }
+    .btn-add:hover  { background: #d4e6f1; }
+    .btn-submit { background: #1a5276; color: white; width: 100%; padding: 12px; font-size: 1rem; margin-top: 4px; }
+    .btn-submit:hover { background: #154360; }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-remove { background: none; color: #c0392b; font-size: 1rem; padding: 6px 10px; line-height: 1; }
+    .btn-remove:hover { background: #fdecea; border-radius: 4px; }
+
+    .course-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 32px; }
+    .tag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #eaf2fb;
+      color: #1a5276;
+      border-radius: 20px;
+      padding: 4px 12px 4px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .tag .btn-remove { padding: 0; font-size: 0.9rem; }
+
+    .info-box {
+      background: #f4f6f8;
+      border-left: 3px solid #1a5276;
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: #555;
+      margin-bottom: 18px;
+      line-height: 1.6;
+    }
+
+    /* Results */
+    .results-header {
+      font-size: 0.85rem;
+      color: #555;
+      margin-bottom: 14px;
+      padding: 0 2px;
+    }
+    .results-header strong { color: #1a5276; }
+
+    .unavailable-notice {
+      background: #fef9e7;
+      border-left: 3px solid #f39c12;
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: #7d6608;
+      margin-bottom: 16px;
+    }
+
+    .schedule-card {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .schedule-head {
+      background: #1a5276;
+      color: white;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .schedule-head .rank { font-weight: 700; font-size: 0.95rem; }
+    .schedule-head .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-f2f    { background: #f39c12; color: white; }
+    .badge-online { background: #27ae60; color: white; }
+    .badge-days   { background: rgba(255,255,255,0.2); color: white; }
+    .badge-zero   { background: #e74c3c; color: white; }
+
+    .f2f-days-line {
+      padding: 8px 18px;
+      font-size: 0.78rem;
+      color: #555;
+      background: #f9f9f9;
+      border-bottom: 1px solid #eee;
+    }
+    .f2f-days-line span { font-weight: 600; color: #1a5276; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      text-align: left;
+      padding: 9px 14px;
+      background: #f4f6f8;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #777;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid #eee;
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #f0f0f0;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.row-f2f   { background: #fffbf0; }
+    tr.row-online{ background: #f9fffe; }
+
+    .type-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      text-transform: uppercase;
+    }
+    .type-pill.f2f    { background: #fdebd0; color: #a04000; }
+    .type-pill.online { background: #d5f5e3; color: #1e8449; }
+
+    .early-warn {
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: #fdecea;
+      color: #c0392b;
+      border-radius: 10px;
+      padding: 2px 7px;
+      margin-left: 5px;
+      text-transform: uppercase;
+    }
+    tr.row-early { background: #fff5f5; }
+
+    .slots { font-weight: 700; }
+    .slots.zero  { color: #c0392b; }
+    .slots.low   { color: #e67e22; }
+    .slots.ok    { color: #27ae60; }
+
+    .no-results {
+      text-align: center;
+      padding: 48px 24px;
+      color: #888;
+    }
+    .no-results h3 { font-size: 1.1rem; margin-bottom: 6px; color: #555; }
+
+    .error-box {
+      background: #fdecea;
+      border-left: 3px solid #e74c3c;
+      border-radius: 4px;
+      padding: 12px 16px;
+      font-size: 0.875rem;
+      color: #922b21;
+      margin-bottom: 16px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      font-size: 0.78rem;
+      color: #666;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot-f2f { background: #f39c12; }
+    .dot-online { background: #27ae60; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Schedule Recommender</h1>
+    <p>FEU Institute of Technology — SOLAR</p>
+  </div>
+</header>
+
+<div class="container">
+  <div class="card">
+    <h2>Find Your Schedule</h2>
+
+    <div class="info-box">
+      <strong>Preferences applied automatically:</strong><br>
+      Face-to-face days: <strong>Mon, Wed, Thu, Sat</strong> — 9:00 AM start preferred (earlier sections ranked lower)<br>
+      Online days: <strong>Tue, Fri</strong> — 7:00 AM start allowed<br>
+      Ranked by fewest F2F days → fewest F2F sections → fewest early starts → most available slots
+    </div>
+
+    <div class="field">
+      <label>PHPSESSID Cookie</label>
+      <input type="password" id="phpsessid" placeholder="Paste your session cookie value here">
+    </div>
+
+    <div style="display:flex; gap:12px; margin-bottom:18px;">
+      <div style="flex:1;">
+        <label>Term</label>
+        <select id="term" style="width:100%; padding:10px 12px; border:1.5px solid #ddd; border-radius:6px; font-size:0.9rem; outline:none; background:white;">
+          <option value="1">1st Term</option>
+          <option value="2">2nd Term</option>
+          <option value="3">3rd Term</option>
+        </select>
+      </div>
+      <div style="flex:1;">
+        <label>School Year</label>
+        <select id="schoolYear" style="width:100%; padding:10px 12px; border:1.5px solid #ddd; border-radius:6px; font-size:0.9rem; outline:none; background:white;">
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Course Codes</label>
+      <div class="course-row">
+        <input type="text" id="courseInput" placeholder="e.g. CCS0001" style="text-transform:uppercase">
+        <button class="btn-add" onclick="addCourse()">Add</button>
+      </div>
+      <div class="course-tags" id="courseTags"></div>
+    </div>
+
+    <button class="btn-submit" id="submitBtn" onclick="findSchedules()">Find Schedules</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+  const courses = [];
+
+  // Populate school year dropdown (most recent first)
+  (function () {
+    const sel = document.getElementById('schoolYear');
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear + 1; y >= 2007; y--) {
+      const val = `${y}${y + 1}`;
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = `${y}–${y + 1}`;
+      sel.appendChild(opt);
+    }
+    // Default to 2026–2027
+    sel.value = '20262027';
+  })();
+
+  const courseInput = document.getElementById('courseInput');
+  courseInput.addEventListener('keydown', e => { if (e.key === 'Enter') addCourse(); });
+
+  function addCourse() {
+    const val = courseInput.value.trim().toUpperCase();
+    if (!val || courses.includes(val)) { courseInput.value = ''; return; }
+    courses.push(val);
+    courseInput.value = '';
+    renderTags();
+  }
+
+  function removeCourse(code) {
+    const i = courses.indexOf(code);
+    if (i !== -1) courses.splice(i, 1);
+    renderTags();
+  }
+
+  function renderTags() {
+    const container = document.getElementById('courseTags');
+    container.innerHTML = courses.map(c => `
+      <div class="tag">
+        ${c}
+        <button class="btn-remove" onclick="removeCourse('${c}')" title="Remove">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function formatTime(t) {
+    const [h, m] = t.split(':').map(Number);
+    const p = h >= 12 ? 'PM' : 'AM';
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${p}`;
+  }
+
+  function formatTimeRange(timeStr) {
+    const [s, e] = timeStr.split('-');
+    return `${formatTime(s)} – ${formatTime(e)}`;
+  }
+
+  function slotClass(n) {
+    const v = parseInt(n);
+    if (v === 0) return 'zero';
+    if (v <= 5)  return 'low';
+    return 'ok';
+  }
+
+  const DAY_FULL = { M:'Monday', T:'Tuesday', W:'Wednesday', TH:'Thursday', F:'Friday', S:'Saturday' };
+
+  function dayFull(dayStr) {
+    // dayStr like "M", "TH", "F"
+    return dayStr.split('').reduce((acc, ch) => {
+      // simple: just return the code, full name lookup below
+      return acc;
+    }, '') || DAY_FULL[dayStr] || dayStr;
+  }
+
+  function parseDays(dayStr) {
+    const result = [];
+    let s = dayStr.toUpperCase();
+    while (s.length) {
+      if (s.startsWith('TH'))     { result.push('TH'); s = s.slice(2); }
+      else if (s.startsWith('M')) { result.push('M');  s = s.slice(1); }
+      else if (s.startsWith('T')) { result.push('T');  s = s.slice(1); }
+      else if (s.startsWith('W')) { result.push('W');  s = s.slice(1); }
+      else if (s.startsWith('F')) { result.push('F');  s = s.slice(1); }
+      else if (s.startsWith('S')) { result.push('S');  s = s.slice(1); }
+      else s = s.slice(1);
+    }
+    return result;
+  }
+
+  function renderSchedules(data, term, schoolYear) {
+    const { schedules, unavailable } = data;
+    const termLabel = { '1': '1st Term', '2': '2nd Term', '3': '3rd Term' }[term] || term;
+    const yearLabel = schoolYear ? `${schoolYear.slice(0,4)}–${schoolYear.slice(4)}` : '';
+    const out = [];
+
+    if (unavailable?.length) {
+      out.push(`<div class="unavailable-notice">
+        ⚠️ Not found in selected term: <strong>${unavailable.join(', ')}</strong>
+        — no sections listed for ${termLabel}, ${yearLabel}. Try a different term or school year.
+      </div>`);
+    }
+
+    if (!schedules.length) {
+      out.push(`<div class="no-results">
+        <h3>No valid schedules found</h3>
+        <p>Try adding different course codes or check if sections are available for the current term.</p>
+      </div>`);
+      return out.join('');
+    }
+
+    out.push(`<p class="results-header">Found <strong>${schedules.length}</strong> conflict-free schedule(s) — sorted by fewest face-to-face days.</p>`);
+
+    schedules.forEach((sched, i) => {
+      const f2fDayNames = sched.f2fDays.map(d => DAY_FULL[d] || d).join(', ') || 'None';
+      const allOnline = sched.f2fDays.length === 0;
+
+      const rows = sched.sections.map(s => {
+        const type = s.type;
+        const days = parseDays(s.DAY).map(d => DAY_FULL[d] || d).join(' + ');
+        const rowClass = s.earlyF2f ? 'row-early' : `row-${type}`;
+        const earlyTag = s.earlyF2f ? '<span class="early-warn">Early</span>' : '';
+        return `<tr class="${rowClass}">
+          <td><strong>${s.COURSE}</strong></td>
+          <td>${s.SECTION}</td>
+          <td><span class="type-pill ${type}">${type === 'f2f' ? 'F2F' : 'Online'}</span>${earlyTag}</td>
+          <td>${days}</td>
+          <td>${formatTimeRange(s.TIME)}</td>
+          <td>${s.ROOM}</td>
+          <td class="slots ${slotClass(s.REMAINING)}">${s.REMAINING}</td>
+        </tr>`;
+      }).join('');
+
+      out.push(`
+        <div class="schedule-card">
+          <div class="schedule-head">
+            <span class="rank">Schedule #${i + 1}</span>
+            <div class="badges">
+              ${allOnline
+                ? '<span class="badge badge-online">All Online</span>'
+                : `<span class="badge badge-f2f">${sched.f2fDays.length} F2F Day${sched.f2fDays.length !== 1 ? 's' : ''}</span>`
+              }
+              ${sched.earlyF2fCount > 0 ? `<span class="badge badge-zero">${sched.earlyF2fCount} Early Start${sched.earlyF2fCount !== 1 ? 's' : ''}</span>` : ''}
+              <span class="badge badge-days">${sched.totalRemaining} slots available</span>
+            </div>
+          </div>
+          ${!allOnline ? `<div class="f2f-days-line">Campus days: <span>${f2fDayNames}</span></div>` : ''}
+          <table>
+            <thead>
+              <tr>
+                <th>Course</th><th>Section</th><th>Type</th><th>Day</th>
+                <th>Time</th><th>Room</th><th>Slots</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `);
+    });
+
+    out.push(`<div class="legend">
+      <div class="legend-item"><div class="dot dot-f2f"></div> Face-to-face (Mon/Wed/Thu/Sat)</div>
+      <div class="legend-item"><div class="dot dot-online"></div> Online (Tue/Fri)</div>
+    </div>`);
+
+    return out.join('');
+  }
+
+  async function findSchedules() {
+    const phpsessid = document.getElementById('phpsessid').value.trim();
+    if (!phpsessid) { alert('Please enter your PHPSESSID cookie value.'); return; }
+    if (!courses.length) { alert('Please add at least one course code.'); return; }
+
+    const btn = document.getElementById('submitBtn');
+    const resultsEl = document.getElementById('results');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Scraping & generating schedules…';
+    resultsEl.innerHTML = '';
+
+    try {
+      const term = document.getElementById('term').value;
+      const schoolYear = document.getElementById('schoolYear').value;
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90000);
+
+      const res = await fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phpsessid, courses, term, schoolYear }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        resultsEl.innerHTML = `<div class="error-box">⚠️ ${data.error}</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = renderSchedules(data, term, schoolYear);
+    } catch (err) {
+      const msg = err.name === 'AbortError'
+        ? 'Request timed out (90s). The session may have expired or SOLAR is slow — try again.'
+        : 'Could not reach the server. Make sure it\'s running.';
+      resultsEl.innerHTML = `<div class="error-box">⚠️ ${msg}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Find Schedules';
+    }
+  }
+</script>
+</body>
+</html>
